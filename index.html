@@ -1,0 +1,724 @@
+<!DOCTYPE html>
+<html lang="ro">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no">
+<title>Gemcutter – prototip</title>
+<style>
+  :root {
+    --bg: #15121c; --panel: #211c2b; --panel2: #2a2436; --line: #3a3248;
+    --text: #ece6f5; --muted: #a79cba; --gold: #ffd166; --red: #ef476f; --green: #2ec4b6;
+  }
+  * { box-sizing: border-box; }
+  html, body { margin: 0; background: radial-gradient(ellipse at top, #2b2140, var(--bg) 60%); color: var(--text);
+    font-family: system-ui, -apple-system, "Segoe UI", sans-serif; min-height: 100%; user-select: none; -webkit-user-select: none; }
+  button { font: inherit; cursor: pointer; border: 0; border-radius: 10px; padding: 10px 16px; font-weight: 700; }
+  button:disabled { opacity: .4; cursor: default; }
+  .wrap { max-width: 1100px; margin: 0 auto; padding: 12px; }
+  header { display: flex; flex-wrap: wrap; gap: 10px 18px; align-items: center; justify-content: space-between; margin-bottom: 12px; }
+  h1 { margin: 0; font-size: 22px; letter-spacing: 2px; }
+  .stat { background: var(--panel); border: 1px solid var(--line); border-radius: 10px; padding: 6px 12px; font-weight: 700; }
+  .stat small { color: var(--muted); font-weight: 600; margin-right: 6px; }
+  .grid { display: grid; grid-template-columns: 250px 1fr 250px; gap: 12px; }
+  @media (max-width: 860px) { .grid { grid-template-columns: 1fr; } .sideL { order: 1; } .bench { order: 2; } .sideR { order: 3; } }
+  .panel { background: var(--panel); border: 1px solid var(--line); border-radius: 14px; padding: 12px; }
+  .panel h2 { margin: 0 0 8px; font-size: 13px; color: var(--muted); text-transform: uppercase; letter-spacing: 1.5px; }
+  .list { display: flex; flex-wrap: wrap; gap: 8px; min-height: 64px; }
+  .gemcard { width: 70px; background: var(--panel2); border: 2px solid transparent; border-radius: 10px; padding: 4px; text-align: center; cursor: pointer; transition: transform .1s; }
+  .gemcard:hover { transform: translateY(-2px); }
+  .gemcard.sel { border-color: var(--gold); }
+  .gemcard .v { font-size: 12px; font-weight: 800; color: var(--gold); }
+  .gemcard .n { font-size: 10px; color: var(--muted); }
+  .empty { color: var(--muted); font-size: 13px; padding: 8px 2px; }
+  .bench { display: flex; flex-direction: column; align-items: center; gap: 10px; min-height: 420px; position: relative; }
+  .gemstage { width: 220px; height: 220px; display: grid; place-items: center; position: relative; }
+  .gemstage svg { overflow: visible; }
+  .shake { animation: shake .25s; }
+  @keyframes shake { 0%,100% { transform: translateX(0) } 25% { transform: translateX(-6px) rotate(-2deg) } 75% { transform: translateX(6px) rotate(2deg) } }
+  .glow svg { filter: drop-shadow(0 0 12px var(--gc)) drop-shadow(0 0 26px var(--gc)); }
+  .legend svg { animation: hue 3s linear infinite; }
+  @keyframes hue { from { filter: drop-shadow(0 0 18px #fff) hue-rotate(0deg); } to { filter: drop-shadow(0 0 18px #fff) hue-rotate(360deg); } }
+  .info { text-align: center; }
+  .info .name { font-size: 20px; font-weight: 800; }
+  .info .val { font-size: 30px; font-weight: 900; color: var(--gold); }
+  .info .risk { font-size: 13px; color: var(--muted); }
+  .bar { position: relative; width: min(420px, 90%); height: 34px; background: #3b3347; border-radius: 17px; overflow: hidden; }
+  .bar .good { position: absolute; top: 0; bottom: 0; background: #2f7f6b; }
+  .bar .perfect { position: absolute; top: 0; bottom: 0; background: var(--gold); }
+  .bar .marker { position: absolute; top: -4px; width: 6px; height: 42px; margin-left: -3px; background: #fff; border-radius: 3px; box-shadow: 0 0 8px #fff; }
+  .actions { display: flex; gap: 10px; flex-wrap: wrap; justify-content: center; }
+  .btn-cut { background: var(--gold); color: #2a1e00; font-size: 18px; padding: 12px 28px; }
+  .btn-keep { background: var(--green); color: #062b27; }
+  .btn-alt { background: #4a3f5c; color: var(--text); }
+  .btn-red { background: var(--red); color: #fff; }
+  .focus { color: var(--gold); font-weight: 800; font-size: 13px; min-height: 18px; }
+  .toast { position: absolute; top: 6px; width: 92%; text-align: center; font-size: 18px !important; z-index: 2; left: 50%; transform: translateX(-50%); font-weight: 900; font-size: 22px; pointer-events: none; opacity: 0; }
+  .toast.show { animation: toast 1s ease-out; }
+  @keyframes toast { 0% { opacity: 0; transform: translate(-50%, 10px) } 15% { opacity: 1; transform: translate(-50%, 0) } 80% { opacity: 1 } 100% { opacity: 0; transform: translate(-50%, -14px) } }
+  .tali { background: var(--panel2); border-radius: 10px; padding: 8px; margin-bottom: 6px; border-left: 4px solid #888; }
+  .tali b { display: block; font-size: 13px; }
+  .tali span { font-size: 11px; color: var(--muted); }
+  .r-common { border-left-color: #9aa5b1; } .r-rare { border-left-color: #4cc9f0; } .r-legendary { border-left-color: var(--gold); }
+  .collector { display: flex; align-items: center; gap: 10px; background: #120f18; border: 1px solid var(--line); border-radius: 12px; padding: 10px; margin-top: 10px; }
+  .eyes { font-size: 26px; white-space: nowrap; filter: drop-shadow(0 0 6px #f00); }
+  .say { font-size: 13px; color: #d8c6ff; font-style: italic; }
+  .bottom { display: flex; gap: 10px; justify-content: center; margin-top: 12px; flex-wrap: wrap; }
+  .modal { position: fixed; inset: 0; background: rgba(8,6,12,.82); display: none; place-items: center; z-index: 10; padding: 12px; }
+  .modal.on { display: grid; }
+  .box { background: var(--panel); border: 1px solid var(--line); border-radius: 16px; padding: 18px; width: min(560px, 100%); max-height: 90vh; overflow: auto; text-align: center; }
+  .box h3 { margin: 0 0 6px; font-size: 22px; }
+  .box p { color: var(--muted); margin: 6px 0 12px; }
+  .reels { display: flex; gap: 10px; justify-content: center; margin: 14px 0; }
+  .reel { width: 70px; height: 80px; background: #120f18; border-radius: 12px; display: grid; place-items: center; font-size: 40px; border: 2px solid var(--line); }
+  .sum { font-size: 18px; font-weight: 800; margin: 10px 0; }
+  .ok { color: var(--green); } .bad { color: var(--red); }
+  .hint { color: var(--muted); font-size: 12px; text-align: center; margin-top: 8px; }
+
+  /* === UN SINGUR ECRAN === */
+  html, body { height: 100%; overflow: hidden; }
+  .wrap { height: 100vh; height: 100dvh; display: flex; flex-direction: column; gap: 8px; padding: 10px; }
+  header { margin: 0; flex: none; }
+  .grid { flex: 1; min-height: 0; }
+  .side { display: flex; flex-direction: column; gap: 10px; min-height: 0; }
+  .side > .panel { min-height: 0; overflow: auto; }
+  .sideL > .panel { flex: 1; }
+  .sideL > .panel:first-child { flex: 0 1 auto; }
+  .sideR > .panel { flex: 1; }
+  .bench { min-height: 0; justify-content: center; gap: 8px; }
+  .bench > * { flex-shrink: 0; }
+  .bench > .gemstage { flex: 1 1 0; min-height: 60px; max-height: 210px; width: 100%; height: auto; }
+  .gemstage svg { position: absolute; inset: 0; width: 100%; height: 100%; }
+  .collector { margin: 0; flex: none; }
+  .bottom { margin: 0; flex: none; }
+  .tali { cursor: pointer; }
+  @media (max-width: 860px) {
+    .wrap { padding: 8px; gap: 6px; }
+    h1 { font-size: 15px; letter-spacing: 1px; white-space: nowrap; }
+    header { gap: 6px; flex-wrap: nowrap; }
+    header > div { flex-wrap: nowrap !important; gap: 4px !important; }
+    .stat { white-space: nowrap; }
+    .stat.rec { display: none; }
+    .stat { padding: 4px 8px; font-size: 13px; }
+    .stat small { margin-right: 4px; font-size: 11px; }
+    .grid { display: flex; flex-direction: column; gap: 6px; }
+    .panel { padding: 8px; border-radius: 12px; }
+    .panel h2 { font-size: 10px; margin-bottom: 4px; }
+    .sideL { flex-direction: row; gap: 6px; flex: none; }
+    .sideL > .panel { flex: 1; min-width: 0; overflow: hidden; }
+    .sideL .list { flex-wrap: nowrap; overflow-x: auto; min-height: 58px; gap: 5px; }
+    .sideL .hint { margin-top: 2px; font-size: 11px; }
+    .gemcard { width: 48px; flex: none; padding: 2px; }
+    .gemcard svg { width: 34px; height: 34px; }
+    .gemcard .n { display: none; }
+    .empty { font-size: 11px; padding: 4px 0; }
+    .bench { flex: 1; padding: 8px; gap: 6px; }
+    .bench > .hint { display: none; }
+    .info .name { font-size: 15px; } .info .val { font-size: 24px; } .info .risk { font-size: 11px; }
+    .bar { height: 30px; } .bar .marker { height: 38px; }
+    .actions { flex-wrap: nowrap; gap: 8px; }
+    .btn-cut { font-size: 16px; padding: 10px 18px; }
+    .btn-keep { padding: 10px 12px; }
+    .sideR { flex: none; gap: 6px; }
+    .sideR > .panel { max-height: 74px; }
+    #taliList { display: flex; flex-wrap: wrap; gap: 4px; }
+    .tali { margin: 0; padding: 4px 8px; border-left-width: 3px; }
+    .tali b { font-size: 11px; } .tali span { display: none; }
+    .collector { padding: 6px 8px; gap: 8px; }
+    .eyes { font-size: 18px; }
+    .collector b { font-size: 12px; } .say { font-size: 11px; }
+    .bottom { gap: 8px; flex-wrap: nowrap; }
+    .bottom button { flex: 1; padding: 10px 6px; font-size: 14px; }
+  }
+  .tut-step { font-size: 52px; margin: 4px 0; }
+  .tut-dots { display: flex; gap: 6px; justify-content: center; margin: 12px 0; }
+  .tut-dots i { width: 8px; height: 8px; border-radius: 50%; background: var(--line); }
+  .tut-dots i.on { background: var(--gold); }
+  .box p.tut-text { color: var(--text); font-size: 16px; line-height: 1.45; }
+  .tut-mini { display: flex; justify-content: center; margin: 6px 0; }
+  .helpbtn { background: var(--panel); border: 1px solid var(--line); color: var(--text); padding: 5px 11px; border-radius: 10px; }
+</style>
+</head>
+<body>
+<div class="wrap">
+  <header>
+    <h1>💎 GEMCUTTER</h1>
+    <div style="display:flex;gap:8px;flex-wrap:wrap">
+      <button class="helpbtn" id="btnHelp" title="Cum se joacă">?</button>
+      <div class="stat"><small>Ziua</small><span id="day">1</span></div>
+      <div class="stat"><small>Bir</small><span id="quota" style="color:var(--gold)">0</span><small id="nextQ" style="margin:0 0 0 6px"></small></div>
+      <div class="stat rec"><small>Record</small><span id="best">0</span> zile</div>
+    </div>
+  </header>
+
+  <div class="grid">
+    <div class="side sideL">
+      <div class="panel">
+        <h2>Pietre brute</h2>
+        <div class="list" id="rawList"></div>
+      </div>
+      <div class="panel">
+        <h2>Pietre șlefuite</h2>
+        <div class="list" id="polList"></div>
+        <div class="hint" id="polSum"></div>
+      </div>
+    </div>
+
+    <div class="panel bench" id="bench">
+      <div class="toast" id="toast"></div>
+      <div class="gemstage" id="stage"></div>
+      <div class="info" id="info"></div>
+      <div class="focus" id="focus"></div>
+      <div class="bar" id="bar">
+        <div class="good" id="zGood"></div>
+        <div class="perfect" id="zPerf"></div>
+        <div class="marker" id="marker"></div>
+      </div>
+      <div class="actions">
+        <button class="btn-cut" id="btnCut">✂ Taie</button>
+        <button class="btn-keep" id="btnKeep">✓ O păstrez</button>
+      </div>
+      <div class="hint">Space sau butonul. Oprește bara în zona aurie pentru o tăietură perfectă. Fiecare tăietură crește valoarea, dar piatra poate crăpa.</div>
+    </div>
+
+    <div class="side sideR">
+      <div class="panel">
+        <h2>Talismane</h2>
+        <div id="taliList"></div>
+      </div>
+      <div class="collector">
+        <div class="eyes" id="eyes">👁️👁️</div>
+        <div><b>Colecționarul</b><div class="say" id="say"></div></div>
+      </div>
+    </div>
+  </div>
+
+  <div class="bottom">
+    <button class="btn-alt" id="btnMachine">🎰 Mașinăria norocului</button>
+    <button class="btn-red" id="btnTribute">💰 Plătește birul</button>
+  </div>
+</div>
+
+<!-- Mașinăria -->
+<div class="modal" id="mMachine"><div class="box">
+  <h3>🎰 Mașinăria norocului</h3>
+  <p>Sacrifici o piatră șlefuită și primești un talisman. Cu cât piatra valorează mai mult, cu atât talismanul poate fi mai rar.</p>
+  <div class="reels"><div class="reel" id="r1">❔</div><div class="reel" id="r2">❔</div><div class="reel" id="r3">❔</div></div>
+  <div id="machineOdds" class="hint"></div>
+  <div class="list" id="machineList" style="justify-content:center;margin:10px 0"></div>
+  <div id="machineResult" style="min-height:44px"></div>
+  <button class="btn-alt" id="btnCloseMachine">Închide</button>
+</div></div>
+
+<!-- Tributul -->
+<div class="modal" id="mTribute"><div class="box">
+  <h3>💰 Birul Colecționarului</h3>
+  <p>Alege pietrele pe care i le dai. Ce nu dai, păstrezi pentru zilele următoare.</p>
+  <div class="list" id="tributeList" style="justify-content:center"></div>
+  <div class="sum" id="tributeSum"></div>
+  <div class="actions">
+    <button class="btn-keep" id="btnPay">Plătește</button>
+    <button class="btn-alt" id="btnCloseTribute">Înapoi la masă</button>
+  </div>
+</div></div>
+
+<!-- Tutorial -->
+<div class="modal" id="mTut"><div class="box">
+  <div class="tut-step" id="tutIcon"></div>
+  <h3 id="tutTitle"></h3>
+  <div class="tut-mini" id="tutMini"></div>
+  <p class="tut-text" id="tutText"></p>
+  <div class="tut-dots" id="tutDots"></div>
+  <div class="actions">
+    <button class="btn-alt" id="btnTutSkip">Sari peste</button>
+    <button class="btn-cut" id="btnTutNext">Mai departe</button>
+  </div>
+</div></div>
+
+<!-- Final -->
+<div class="modal" id="mEnd"><div class="box">
+  <h3 id="endTitle">Colecționarul și-a pierdut răbdarea</h3>
+  <p id="endText"></p>
+  <button class="btn-cut" id="btnRestart">Încearcă din nou</button>
+</div></div>
+
+<script>
+// =====================================================================
+// SETĂRI (joacă-te cu ele)
+// =====================================================================
+const START_QUOTA = 15, QUOTA_GROWTH = 1.35, GEMS_PER_DAY = 3;
+const CRACK_BASE = 0.05, CRACK_PER_LEVEL = 0.06;          // șansa de crăpare: 5% + 6% pe nivel
+const TIMING = { perfect: { mult: 1.6, crack: 0.4 }, good: { mult: 1.35, crack: 1 }, poor: { mult: 1.15, crack: 1.8 } };
+const PERFECT_W = 0.08, GOOD_W = 0.30;                    // lățimea zonelor pe bară
+const BAR_SPEED = 0.9, BAR_SPEED_PER_LEVEL = 0.18;        // bara se mișcă mai repede la nivel mare
+const FOCUS_AFTER = 3, FOCUS_CUTS = 2;                    // 3 perfecte la rând = 2 tăieturi care nu pot crăpa
+
+const TYPES = [
+  { id: 'amethyst', name: 'Ametist',  color: '#9b5de5', base: 4,  w: 30 },
+  { id: 'topaz',    name: 'Topaz',    color: '#f9c74f', base: 5,  w: 25 },
+  { id: 'emerald',  name: 'Smarald',  color: '#43aa8b', base: 7,  w: 18 },
+  { id: 'sapphire', name: 'Safir',    color: '#3a86ff', base: 8,  w: 12 },
+  { id: 'ruby',     name: 'Rubin',    color: '#e63946', base: 9,  w: 10 },
+  { id: 'diamond',  name: 'Diamant',  color: '#caf0f8', base: 12, w: 5 },
+];
+const LEVELS = ['Brut', 'Despicat', 'Tăiat', 'Fațetat', 'Briliant', 'Impecabil', 'Legendar'];
+
+const TALISMANS = [
+  { id: 'steady', r: 'common', name: 'Mână sigură', desc: 'Zona perfectă e cu 50% mai lată.' },
+  { id: 'lens',   r: 'common', name: 'Lupa bijutierului', desc: 'Șansa de crăpare scade cu 25%.' },
+  { id: 'shards', r: 'common', name: 'Cutia de cioburi', desc: 'O piatră crăpată păstrează 40% din valoare.' },
+  { id: 'extra',  r: 'common', name: 'Sac în plus', desc: '+1 piatră brută în fiecare zi.' },
+  { id: 'greedy', r: 'rare',   name: 'Dalta lacomă', desc: '+20% valoare la fiecare tăietură.' },
+  { id: 'second', r: 'rare',   name: 'A doua șansă', desc: 'O dată pe zi, prima crăpătură e evitată.' },
+  { id: 'favor',  r: 'rare',   name: 'Favoarea Colecționarului', desc: 'Birul crește mai încet.' },
+  { id: 'rhythm', r: 'rare',   name: 'Ritmul meșterului', desc: 'Concentrarea vine după 2 tăieturi perfecte.' },
+  { id: 'golden', r: 'legendary', name: 'Atingerea de aur', desc: 'Tăietura perfectă dublează valoarea.' },
+  { id: 'heart',  r: 'legendary', name: 'Inimă de diamant', desc: 'Primele 2 tăieturi ale fiecărei pietre nu pot crăpa.' },
+  { id: 'twins',  r: 'legendary', name: 'Pietrele gemene', desc: 'Când termini o piatră, 25% șansă să primești o copie.' },
+];
+const RAR_NAME = { common: 'comun', rare: 'rar', legendary: 'legendar' };
+
+const SAYS = [
+  'Sclipirea ta mă plictisește. Adu-mi mai mult.',
+  'Mâinile tale tremură. Îmi place.',
+  'Mâine voi vrea mai mult. Mereu mai mult.',
+  'O piatră crăpată e o promisiune încălcată.',
+  'Ascult zgomotul daltei tale. Nu te opri.',
+  'Gratiile astea sunt pentru binele tău, meștere.',
+];
+
+// =====================================================================
+// STARE
+// =====================================================================
+let S;
+let uid = 0;
+let best = 0;
+try { best = +localStorage.getItem('gem_best') || 0; } catch (e) {}
+
+const has = id => S.talismans.some(t => t.id === id);
+const pickType = () => {
+  const tot = TYPES.reduce((a, t) => a + t.w, 0);
+  let r = Math.random() * tot;
+  for (const t of TYPES) { if ((r -= t.w) < 0) return t; }
+  return TYPES[0];
+};
+const newGem = () => { const t = pickType(); return { id: ++uid, type: t.id, level: 0, value: t.base, cuts: 0 }; };
+const typeOf = g => TYPES.find(t => t.id === g.type);
+const levelName = l => l < LEVELS.length ? LEVELS[l] : 'Legendar +' + (l - LEVELS.length + 1);
+const fmt = v => Math.round(v);
+
+function newRun() {
+  S = { day: 1, quota: START_QUOTA, raw: [], polished: [], talismans: [], current: null,
+        streak: 0, focus: 0, secondUsed: false, barX: 0, barDir: 1, busy: false };
+  dealGems();
+  closeAll();
+  say();
+  render();
+}
+function dealGems() {
+  const n = GEMS_PER_DAY + (has('extra') ? 1 : 0);
+  for (let i = 0; i < n; i++) S.raw.push(newGem());
+}
+
+// =====================================================================
+// SUNET
+// =====================================================================
+let actx = null;
+function audio() { if (!actx) { try { actx = new (window.AudioContext || window.webkitAudioContext)(); } catch (e) {} } }
+function tone(f, d, type = 'sine', v = .08, slide = null, delay = 0) {
+  if (!actx) return;
+  const t = actx.currentTime + delay, o = actx.createOscillator(), g = actx.createGain();
+  o.type = type; o.frequency.setValueAtTime(f, t); if (slide) o.frequency.exponentialRampToValueAtTime(slide, t + d);
+  g.gain.setValueAtTime(v, t); g.gain.exponentialRampToValueAtTime(.0001, t + d);
+  o.connect(g); g.connect(actx.destination); o.start(t); o.stop(t + d + .02);
+}
+function noise(d, v = .2, f = 2000) {
+  if (!actx) return;
+  const len = actx.sampleRate * d | 0, b = actx.createBuffer(1, len, actx.sampleRate), x = b.getChannelData(0);
+  for (let i = 0; i < len; i++) x[i] = (Math.random() * 2 - 1) * (1 - i / len);
+  const s = actx.createBufferSource(), fl = actx.createBiquadFilter(), g = actx.createGain();
+  s.buffer = b; fl.type = 'lowpass'; fl.frequency.value = f; g.gain.value = v;
+  s.connect(fl); fl.connect(g); g.connect(actx.destination); s.start();
+}
+const sfx = {
+  cut: () => { noise(.06, .25, 4000); tone(900, .08, 'triangle', .05); },
+  perfect: () => { tone(1046, .12, 'triangle', .09); tone(1568, .25, 'triangle', .08, null, .08); },
+  crack: () => { noise(.35, .4, 1200); tone(300, .4, 'sawtooth', .06, 60); },
+  coin: () => { tone(988, .06, 'square', .05); tone(1319, .14, 'square', .05, null, .06); },
+  spin: () => tone(400 + Math.random() * 300, .05, 'square', .03),
+  win: () => { [523, 659, 784, 1046].forEach((f, i) => tone(f, .2, 'triangle', .08, null, i * .09)); },
+  focus: () => tone(600, .5, 'sine', .08, 1200),
+};
+
+// =====================================================================
+// DESENUL PIETREI (SVG generat din cod)
+// =====================================================================
+function gemSVG(g, size) {
+  const t = typeOf(g);
+  const sides = Math.min(12, 5 + g.level);
+  const R = size * .42, cx = size / 2, cy = size / 2;
+  const pts = [], inner = [];
+  for (let i = 0; i < sides; i++) {
+    const a = -Math.PI / 2 + i * 2 * Math.PI / sides;
+    pts.push([cx + Math.cos(a) * R, cy + Math.sin(a) * R * .9]);
+    inner.push([cx + Math.cos(a) * R * .52, cy + Math.sin(a) * R * .47 - R * .06]);
+  }
+  const P = a => a.map(p => p.map(n => n.toFixed(1)).join(',')).join(' ');
+  const gid = 'g' + g.id + '_' + size;
+  let facets = '';
+  if (g.level > 0) for (let i = 0; i < sides; i++) {
+    const a = pts[i], b = inner[i], c = inner[(i + 1) % sides];
+    const shade = (i % 2 ? .18 : .05) + g.level * .02;
+    facets += `<polygon points="${P([a, b, c, pts[(i + 1) % sides]])}" fill="rgba(255,255,255,${shade.toFixed(2)})"/>`;
+  }
+  const top = g.level > 1 ? `<polygon points="${P(inner)}" fill="rgba(255,255,255,.28)"/>` : '';
+  const sparkle = g.level >= 3 ? `<circle cx="${cx - R * .25}" cy="${cy - R * .35}" r="${size * .03}" fill="#fff"/>` : '';
+  const rough = g.level === 0 ? `<polygon points="${P(pts.map((p, i) => [p[0] + (i % 2 ? 6 : -5) * size / 140, p[1] + (i % 3 ? -4 : 5) * size / 140]))}" fill="url(#${gid})" opacity=".9"/>` : '';
+  return `<svg width="${size}" height="${size}" viewBox="0 0 ${size} ${size}">
+    <defs><radialGradient id="${gid}" cx="40%" cy="30%" r="75%">
+      <stop offset="0" stop-color="#fff" stop-opacity=".9"/><stop offset=".25" stop-color="${t.color}"/>
+      <stop offset="1" stop-color="${shadeColor(t.color, -45)}"/></radialGradient></defs>
+    ${g.level === 0 ? rough : `<polygon points="${P(pts)}" fill="url(#${gid})" stroke="rgba(255,255,255,.5)" stroke-width="1"/>`}
+    ${facets}${top}${sparkle}
+  </svg>`;
+}
+function shadeColor(hex, p) {
+  const n = parseInt(hex.slice(1), 16);
+  const c = [n >> 16, n >> 8 & 255, n & 255].map(v => Math.max(0, Math.min(255, v + p)));
+  return '#' + c.map(v => v.toString(16).padStart(2, '0')).join('');
+}
+
+// =====================================================================
+// LOGICA TĂIERII
+// =====================================================================
+function crackChance(g, quality) {
+  if (S.focus > 0) return 0;
+  if (has('heart') && g.cuts < 2) return 0;
+  let p = (CRACK_BASE + CRACK_PER_LEVEL * g.level) * TIMING[quality].crack;
+  if (has('lens')) p *= .75;
+  return Math.min(.95, p);
+}
+function perfectWidth() { return PERFECT_W * (has('steady') ? 1.5 : 1); }
+
+function quality() {
+  const d = Math.abs(S.barX - .5);
+  if (d < perfectWidth() / 2) return 'perfect';
+  if (d < GOOD_W / 2) return 'good';
+  return 'poor';
+}
+
+function cut() {
+  const g = S.current;
+  if (!g || S.busy) return;
+  audio();
+  const q = quality();
+  const p = crackChance(g, q);
+  const usedFocus = S.focus > 0;
+  if (usedFocus) S.focus--;
+  if (Math.random() < p) {
+    if (has('second') && !S.secondUsed) {
+      S.secondUsed = true;
+      toast('A doua șansă! Piatra a rezistat', 'var(--green)');
+      sfx.cut();
+      S.streak = 0;
+      render();
+      return;
+    }
+    crack(g);
+    return;
+  }
+  // tăietură reușită
+  let m = TIMING[q].mult;
+  if (q === 'perfect' && has('golden')) m = 2;
+  let gain = g.value * (m - 1) + 1;
+  if (has('greedy')) gain *= 1.2;
+  g.value += gain; g.level++; g.cuts++;
+  if (q === 'perfect') {
+    sfx.perfect();
+    S.streak++;
+    const need = has('rhythm') ? 2 : FOCUS_AFTER;
+    if (S.streak >= need) { S.focus = FOCUS_CUTS; S.streak = 0; sfx.focus(); toast('CONCENTRARE! 2 tăieturi sigure', 'var(--gold)'); }
+    else toast('Perfect! +' + fmt(gain), 'var(--gold)');
+  } else {
+    sfx.cut();
+    S.streak = 0;
+    toast((q === 'good' ? 'Bun +' : 'Stângaci +') + fmt(gain), q === 'good' ? 'var(--green)' : 'var(--muted)');
+  }
+  pulse('shake');
+  render();
+}
+function crack(g) {
+  sfx.crack();
+  pulse('shake');
+  S.streak = 0; S.focus = 0;
+  if (has('shards')) {
+    const v = g.value * .4;
+    S.polished.push({ id: ++uid, type: g.type, level: 0, value: v, cuts: 0, shards: true });
+    toast('CRĂPATĂ! Ai salvat cioburi de ' + fmt(v), 'var(--red)');
+  } else toast('CRĂPATĂ! Piatra s-a pierdut', 'var(--red)');
+  S.current = null;
+  setEyes(true);
+  render();
+}
+function keep() {
+  const g = S.current;
+  if (!g) return;
+  audio(); sfx.coin();
+  S.polished.push(g);
+  if (has('twins') && Math.random() < .25) {
+    S.polished.push({ ...g, id: ++uid });
+    toast('Pietre gemene! Ai primit o copie', 'var(--gold)');
+  }
+  S.current = null; S.streak = 0; S.focus = 0;
+  render();
+}
+function select(id) {
+  if (S.current || S.busy) return;
+  const i = S.raw.findIndex(g => g.id === id);
+  if (i < 0) return;
+  S.current = S.raw.splice(i, 1)[0];
+  S.streak = 0; S.focus = 0;
+  render();
+}
+
+// =====================================================================
+// MAȘINĂRIA NOROCULUI
+// =====================================================================
+const SYMS = ['💎', '⭐', '🍀', '🔮', '🗝️', '🌙'];
+function machineOdds(v) {
+  const r = v / S.quota;
+  const pL = Math.min(.4, .03 + .25 * r);
+  const pR = Math.min(.6, .25 + .35 * r);
+  return { pL, pR: Math.max(0, Math.min(pR, 1 - pL)) };
+}
+function openMachine() {
+  if (S.current) return toast('Termină întâi piatra de pe masă', 'var(--muted)');
+  document.getElementById('machineResult').innerHTML = '';
+  renderMachine();
+  document.getElementById('mMachine').classList.add('on');
+}
+function renderMachine() {
+  const list = document.getElementById('machineList');
+  list.innerHTML = S.polished.length ? '' : '<div class="empty">Nu ai pietre șlefuite de sacrificat.</div>';
+  for (const g of S.polished) {
+    const o = machineOdds(g.value);
+    const el = gemCard(g, () => spin(g));
+    el.title = `Rar: ${Math.round(o.pR * 100)}% · Legendar: ${Math.round(o.pL * 100)}%`;
+    list.appendChild(el);
+  }
+  document.getElementById('machineOdds').textContent = 'Treci cu mouse-ul peste o piatră ca să vezi șansele.';
+}
+function spin(g) {
+  if (S.busy) return;
+  audio();
+  S.busy = true;
+  S.polished = S.polished.filter(x => x.id !== g.id);
+  renderMachine(); render();
+  const { pL, pR } = machineOdds(g.value);
+  const roll = Math.random();
+  let rar = roll < pL ? 'legendary' : roll < pL + pR ? 'rare' : 'common';
+  const order = ['legendary', 'rare', 'common'];
+  let pool = [];
+  for (let k = order.indexOf(rar); k < order.length && !pool.length; k++) {
+    pool = TALISMANS.filter(t => t.r === order[k] && !has(t.id));
+    if (pool.length) rar = order[k];
+  }
+  const reels = ['r1', 'r2', 'r3'].map(id => document.getElementById(id));
+  const finalSym = rar === 'legendary' ? '💎' : rar === 'rare' ? '⭐' : '🍀';
+  let t = 0;
+  const iv = setInterval(() => {
+    t++;
+    reels.forEach((r, i) => { if (t < 8 + i * 5) { r.textContent = SYMS[Math.random() * SYMS.length | 0]; } else r.textContent = finalSym; });
+    sfx.spin();
+    if (t >= 18) {
+      clearInterval(iv);
+      S.busy = false;
+      const res = document.getElementById('machineResult');
+      if (!pool.length) { res.innerHTML = '<div class="empty">Ai deja toate talismanele. Mașinăria doar a clinchetit.</div>'; return; }
+      const tal = pool[Math.random() * pool.length | 0];
+      S.talismans.push(tal);
+      sfx.win();
+      res.innerHTML = `<div class="tali r-${tal.r}" style="text-align:left"><b>${tal.name} <small style="color:var(--muted)">(${RAR_NAME[tal.r]})</small></b><span>${tal.desc}</span></div>`;
+      render();
+    }
+  }, 70);
+}
+
+// =====================================================================
+// BIRUL
+// =====================================================================
+let chosen = new Set();
+function openTribute() {
+  if (S.current) return toast('Termină întâi piatra de pe masă', 'var(--muted)');
+  chosen = new Set();
+  renderTribute();
+  document.getElementById('mTribute').classList.add('on');
+}
+function renderTribute() {
+  const list = document.getElementById('tributeList');
+  list.innerHTML = S.polished.length ? '' : '<div class="empty">Nu ai nicio piatră șlefuită.</div>';
+  for (const g of S.polished) {
+    const el = gemCard(g, () => { chosen.has(g.id) ? chosen.delete(g.id) : chosen.add(g.id); renderTribute(); });
+    if (chosen.has(g.id)) el.classList.add('sel');
+    list.appendChild(el);
+  }
+  const sum = S.polished.filter(g => chosen.has(g.id)).reduce((a, g) => a + g.value, 0);
+  const total = S.polished.reduce((a, g) => a + g.value, 0);
+  const ok = sum >= S.quota;
+  document.getElementById('tributeSum').innerHTML = `Ai ales <span class="${ok ? 'ok' : 'bad'}">${fmt(sum)}</span> / ${fmt(S.quota)}` +
+    (total < S.quota && S.raw.length === 0 ? '<div class="hint bad">Toate pietrele tale nu ajung. Dacă plătești acum, e sfârșitul.</div>' : '');
+  const pay = document.getElementById('btnPay');
+  pay.disabled = !ok && !(S.raw.length === 0 && total < S.quota);
+  pay.textContent = ok ? 'Plătește' : 'Predă-te';
+}
+function nextQuota(q) { return Math.round(q * (S && has('favor') ? QUOTA_GROWTH - .1 : QUOTA_GROWTH)); }
+function quotaRow(n) { const a = [START_QUOTA]; while (a.length < n) a.push(Math.round(a[a.length - 1] * QUOTA_GROWTH)); return a; }
+function pay() {
+  const sum = S.polished.filter(g => chosen.has(g.id)).reduce((a, g) => a + g.value, 0);
+  if (sum < S.quota) return gameOver();
+  audio(); sfx.coin();
+  S.polished = S.polished.filter(g => !chosen.has(g.id));
+  S.day++;
+  S.quota = nextQuota(S.quota);
+  S.secondUsed = false;
+  dealGems();
+  closeAll();
+  setEyes(false);
+  say();
+  toast('Ziua ' + S.day + ' · Birul: ' + S.quota, 'var(--gold)');
+  render();
+}
+function gameOver() {
+  const days = S.day - 1;
+  if (days > best) { best = days; try { localStorage.setItem('gem_best', best); } catch (e) {} }
+  closeAll();
+  document.getElementById('endText').textContent = `Ai supraviețuit ${days} ${days === 1 ? 'zi' : 'zile'}. Talismane strânse: ${S.talismans.length}. Record: ${best} zile.`;
+  document.getElementById('mEnd').classList.add('on');
+  sfx.crack();
+}
+
+// =====================================================================
+// INTERFAȚA
+// =====================================================================
+function gemCard(g, onClick) {
+  const el = document.createElement('div');
+  el.className = 'gemcard';
+  el.innerHTML = gemSVG(g, 56) + `<div class="v">${fmt(g.value)}</div><div class="n">${g.shards ? 'Cioburi' : levelName(g.level)}</div>`;
+  el.onclick = () => { audio(); onClick(); };
+  return el;
+}
+function render() {
+  document.getElementById('day').textContent = S.day;
+  document.getElementById('quota').textContent = S.quota;
+  document.getElementById('nextQ').textContent = '→ ' + nextQuota(S.quota);
+  document.getElementById('best').textContent = best;
+
+  const raw = document.getElementById('rawList');
+  raw.innerHTML = S.raw.length ? '' : '<div class="empty">Gata pe azi. Plătește birul.</div>';
+  S.raw.forEach(g => raw.appendChild(gemCard(g, () => select(g.id))));
+
+  const pol = document.getElementById('polList');
+  pol.innerHTML = S.polished.length ? '' : '<div class="empty">Nimic încă.</div>';
+  S.polished.forEach(g => pol.appendChild(gemCard(g, () => {})));
+  const tot = S.polished.reduce((a, g) => a + g.value, 0);
+  document.getElementById('polSum').innerHTML = `Total: <b style="color:${tot >= S.quota ? 'var(--green)' : 'var(--gold)'}">${fmt(tot)}</b> / ${S.quota}`;
+
+  const tl = document.getElementById('taliList');
+  tl.innerHTML = S.talismans.length ? '' : '<div class="empty">Niciunul încă.</div>';
+  S.talismans.forEach(t => { const d = document.createElement('div'); d.className = 'tali r-' + t.r; d.innerHTML = `<b>${t.name}</b><span>${t.desc}</span>`; d.onclick = () => toast(t.desc, 'var(--text)'); tl.appendChild(d); });
+
+  const g = S.current, stage = document.getElementById('stage'), info = document.getElementById('info');
+  stage.className = 'gemstage';
+  if (g) {
+    stage.innerHTML = gemSVG(g, 200);
+    if (g.level >= 6) stage.classList.add('legend');
+    else if (g.level >= 3) { stage.classList.add('glow'); stage.style.setProperty('--gc', typeOf(g).color); }
+    const pg = crackChance(g, 'good'), pp = crackChance(g, 'perfect');
+    info.innerHTML = `<div class="name">${typeOf(g).name} · ${levelName(g.level)}</div><div class="val">${fmt(g.value)}</div>
+      <div class="risk">Risc de crăpare la următoarea tăietură: <b style="color:${pg > .3 ? 'var(--red)' : 'var(--text)'}">${Math.round(pg * 100)}%</b> (perfect: ${Math.round(pp * 100)}%)</div>`;
+  } else {
+    stage.innerHTML = '<div class="empty" style="text-align:center">Alege o piatră brută<br>ca s-o pui pe masă.</div>';
+    info.innerHTML = '';
+  }
+  const need = has('rhythm') ? 2 : FOCUS_AFTER;
+  document.getElementById('focus').textContent = S.focus > 0 ? `✦ Concentrare: ${S.focus} tăieturi care nu pot crăpa` : (g && S.streak > 0 ? `Perfecte la rând: ${S.streak}/${need}` : '');
+  document.getElementById('btnCut').disabled = !g;
+  document.getElementById('btnKeep').disabled = !g;
+  const pw = perfectWidth();
+  const z = (id, w) => { const e = document.getElementById(id); e.style.left = ((.5 - w / 2) * 100) + '%'; e.style.width = (w * 100) + '%'; };
+  z('zGood', GOOD_W); z('zPerf', pw);
+}
+function toast(msg, color) {
+  const t = document.getElementById('toast');
+  t.textContent = msg; t.style.color = color;
+  t.classList.remove('show'); void t.offsetWidth; t.classList.add('show');
+}
+function pulse(cls) {
+  const s = document.getElementById('stage');
+  s.classList.remove(cls); void s.offsetWidth; s.classList.add(cls);
+}
+function say() { document.getElementById('say').textContent = '„' + SAYS[Math.random() * SAYS.length | 0] + '”'; }
+function setEyes(angry) { document.getElementById('eyes').textContent = angry ? '😠😠' : '👁️👁️'; if (angry) setTimeout(() => setEyes(false), 1200); }
+function closeAll() { document.querySelectorAll('.modal').forEach(m => m.classList.remove('on')); }
+
+// Bara de timing
+let last = performance.now();
+function loop(now) {
+  const dt = Math.min(.05, (now - last) / 1000); last = now;
+  if (S && S.current) {
+    const sp = BAR_SPEED + BAR_SPEED_PER_LEVEL * S.current.level;
+    S.barX += S.barDir * sp * dt * 2;
+    if (S.barX > 1) { S.barX = 1; S.barDir = -1; }
+    if (S.barX < 0) { S.barX = 0; S.barDir = 1; }
+  }
+  if (S) document.getElementById('marker').style.left = (S.barX * 100) + '%';
+  requestAnimationFrame(loop);
+}
+
+document.getElementById('btnCut').onclick = cut;
+document.getElementById('btnKeep').onclick = keep;
+document.getElementById('btnMachine').onclick = () => { audio(); openMachine(); };
+document.getElementById('btnTribute').onclick = () => { audio(); openTribute(); };
+document.getElementById('btnCloseMachine').onclick = () => { if (!S.busy) closeAll(); };
+document.getElementById('btnCloseTribute').onclick = closeAll;
+document.getElementById('btnPay').onclick = pay;
+document.getElementById('btnRestart').onclick = newRun;
+addEventListener('keydown', e => {
+  if (e.code === 'Space') { e.preventDefault(); if (!document.querySelector('.modal.on')) cut(); }
+  if (e.code === 'Enter' && !document.querySelector('.modal.on')) keep();
+});
+
+// =====================================================================
+// TUTORIAL
+// =====================================================================
+const TUT = [
+  { i: '👁️👁️', t: 'Colecționarul', x: 'Ești închis în atelierul unui Colecționar. La sfârșitul fiecărei zile trebuie să-i plătești un <b style="color:var(--gold)">bir</b>: pietre prețioase care, adunate, valorează cel puțin cât cere el.' },
+  { i: '📜', t: 'Cât cere în fiecare zi', bir: true, x: 'Birul crește cu <b>35%</b> pe zi. Suma de azi o vezi mereu sus, la <b style="color:var(--gold)">Bir</b>, iar lângă ea (→) cât va cere mâine. Dacă valoarea pietrelor tale nu ajunge, jocul se termină.' },
+  { i: '💎', t: 'Pietrele brute', x: 'Primești câteva pietre brute pe zi. Atinge una ca s-o pui pe masă. Pietrele rare (rubin, diamant) pornesc de la o valoare mai mare.' },
+  { i: '✂️', t: 'Taie la momentul potrivit', mini: true, x: 'Apasă <b>Taie</b> (sau Space) când bara e în <b style="color:var(--gold)">zona aurie</b>. Tăietura perfectă aduce mai mult și riscă mai puțin. 3 perfecte la rând îți dau 2 tăieturi care nu pot crăpa.' },
+  { i: '⚠️', t: 'Mai tai o dată?', x: 'Fiecare tăietură crește valoarea, dar și <b style="color:var(--red)">riscul de crăpare</b>, afișat mereu sub piatră. O piatră crăpată e pierdută. Când riscul ți se pare prea mare, apasă <b style="color:var(--green)">O păstrez</b>.' },
+  { i: '🎰', t: 'Mașinăria norocului', x: 'Poți sacrifica o piatră șlefuită ca să primești un <b>talisman</b> cu un efect permanent. Cu cât piatra e mai valoroasă, cu atât talismanul poate fi mai rar. Dar acea piatră nu mai merge la bir.' },
+  { i: '💰', t: 'Plătește birul', x: 'Când ai terminat de tăiat, apasă <b>Plătește birul</b> și alege pietrele pe care i le dai. Trebuie să adune cel puțin suma cerută. Ce rămâne păstrezi pentru mâine, când birul e mai mare. Cât de mult reziști?' },
+];
+let tutI = 0;
+function showTut(i) {
+  tutI = i; const st = TUT[i];
+  document.getElementById('tutIcon').textContent = st.i;
+  document.getElementById('tutTitle').textContent = st.t;
+  document.getElementById('tutText').innerHTML = st.x;
+  document.getElementById('tutMini').innerHTML = st.bir ? '<div style="display:flex;gap:6px;flex-wrap:wrap;justify-content:center">' + quotaRow(7).map((q, k) => `<div class="stat" style="padding:4px 8px;font-size:13px"><small>Ziua ${k + 1}</small><span style="color:var(--gold)">${q}</span></div>`).join('') + '</div>' : st.mini ? '<div class="bar" style="width:260px;height:26px"><div class="good" style="left:35%;width:30%"></div><div class="perfect" style="left:46%;width:8%"></div><div class="marker" style="left:50%;height:34px"></div></div>' : '';
+  document.getElementById('tutDots').innerHTML = TUT.map((_, k) => `<i class="${k === i ? 'on' : ''}"></i>`).join('');
+  document.getElementById('btnTutNext').textContent = i === TUT.length - 1 ? 'Începe' : 'Mai departe';
+  document.getElementById('mTut').classList.add('on');
+}
+function endTut() { document.getElementById('mTut').classList.remove('on'); try { localStorage.setItem('gem_tut', '1'); } catch (e) {} }
+document.getElementById('btnTutNext').onclick = () => { audio(); tutI < TUT.length - 1 ? showTut(tutI + 1) : endTut(); };
+document.getElementById('btnTutSkip').onclick = endTut;
+document.getElementById('btnHelp').onclick = () => showTut(0);
+
+newRun();
+requestAnimationFrame(loop);
+let seenTut = false; try { seenTut = localStorage.getItem('gem_tut') === '1'; } catch (e) {}
+if (!seenTut) showTut(0);
+</script>
+</body>
+</html>
